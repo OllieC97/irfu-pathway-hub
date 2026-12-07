@@ -13,14 +13,16 @@ if (!BUILD_KEY || !SITE_PASSWORD) {
 }
 if (SITE_PASSWORD.length < 12) { console.error("SITE_PASSWORD must be at least 12 characters."); process.exit(1); }
 
+// Sections with their own password: file name -> environment variable (falls back to SITE_PASSWORD if unset)
+const SECTION_PASSWORDS = { "ail.enc": "AIL_PASSWORD" };
 const key = (pw, salt) => pbkdf2Sync(Buffer.from(pw, "utf8"), salt, 250000, 32, "sha256");
-function relock(D) {
+function relock(D, pw = SITE_PASSWORD) {
   const ct = Buffer.from(D.c, "base64");
   const dec = createDecipheriv("aes-256-gcm", key(BUILD_KEY, Buffer.from(D.s, "base64")), Buffer.from(D.i, "base64"));
   dec.setAuthTag(ct.subarray(ct.length - 16));
   const plain = Buffer.concat([dec.update(ct.subarray(0, ct.length - 16)), dec.final()]);
   const salt = randomBytes(16), iv = randomBytes(12);
-  const enc = createCipheriv("aes-256-gcm", key(SITE_PASSWORD, salt), iv);
+  const enc = createCipheriv("aes-256-gcm", key(pw, salt), iv);
   const out = Buffer.concat([enc.update(plain), enc.final(), enc.getAuthTag()]);
   return { s: salt.toString("base64"), i: iv.toString("base64"), c: out.toString("base64") };
 }
@@ -30,7 +32,11 @@ function walk(dir) {
 let n = 0;
 for (const p of walk("site")) {
   if (p.endsWith(".enc")) {
-    writeFileSync(p, JSON.stringify(relock(JSON.parse(readFileSync(p, "utf8"))))); n++;
+    const v = SECTION_PASSWORDS[p.split("/").pop()];
+    const own = v ? (process.env[v] || "").normalize("NFC").trim() : "";
+    if (v && own && own.length < 8) { console.error(v + " must be at least 8 characters."); process.exit(1); }
+    writeFileSync(p, JSON.stringify(relock(JSON.parse(readFileSync(p, "utf8")), own || SITE_PASSWORD))); n++;
+    if (own) console.log("  " + p + " locked with its own password (" + v + ")");
   } else if (p.endsWith(".html")) {
     const t = readFileSync(p, "utf8");
     const m = t.match(/const D=(\{[^\n]*?\});/);
