@@ -1,0 +1,6 @@
+[build]
+  publish = "site"
+  command = "node scripts/relock.mjs"
+
+[functions]
+  directory = "netlify/functions"
