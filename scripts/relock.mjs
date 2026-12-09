@@ -14,7 +14,7 @@ if (!BUILD_KEY || !SITE_PASSWORD) {
 if (SITE_PASSWORD.length < 12) { console.error("SITE_PASSWORD must be at least 12 characters."); process.exit(1); }
 
 // Sections with their own password: file name -> environment variable (falls back to SITE_PASSWORD if unset)
-const SECTION_PASSWORDS = { "ail.enc": "AIL_PASSWORD" };
+const SECTION_PASSWORDS = { "ail.enc": "AIL_PASSWORD", "cc_totw.enc": "TOTW_PASSWORD" };
 const key = (pw, salt) => pbkdf2Sync(Buffer.from(pw, "utf8"), salt, 250000, 32, "sha256");
 function relock(D, pw = SITE_PASSWORD) {
   const ct = Buffer.from(D.c, "base64");
