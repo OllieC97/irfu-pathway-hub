@@ -32,7 +32,7 @@ function walk(dir) {
 let n = 0;
 for (const p of walk("site")) {
   if (p.endsWith(".enc")) {
-    const v = SECTION_PASSWORDS[p.split("/").pop()];
+    const v = SECTION_PASSWORDS[p.split("/").pop().split("__")[0].replace(/\.enc$/, "") + ".enc"]; // download files: "<section>__<id>.enc"
     const own = v ? (process.env[v] || "").normalize("NFC").trim() : "";
     if (v && own && own.length < 8) { console.error(v + " must be at least 8 characters."); process.exit(1); }
     writeFileSync(p, JSON.stringify(relock(JSON.parse(readFileSync(p, "utf8")), own || SITE_PASSWORD))); n++;
